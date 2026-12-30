@@ -1,3 +1,4 @@
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -11,93 +12,129 @@ app.use(express.static("public"));
 
 const rooms = new Map();
 
+function cleanName(name) {
+    if (typeof name !== "string") return "Visitante";
+
+    const cleaned = name
+        .replace(/[\u0000-\u001F\u007F]/g, "")
+        .trim()
+        .slice(0, 24);
+
+    return cleaned || "Visitante";
+}
+
+function updateViewerList(roomId) {
+    const room = rooms.get(roomId);
+    if (!room) return;
+
+    const viewers = [...room.viewers.entries()].map(
+        ([id, name]) => ({ id, name })
+    );
+
+    io.to(room.hostId).emit("viewer-list", viewers);
+}
+
 io.on("connection", (socket) => {
-  console.log("Conectado:", socket.id);
+    console.log("Conectado:", socket.id);
 
-  socket.on("create-room", () => {
-    if (socket.data.roomId) return;
+    socket.on("create-room", (name) => {
+        if (socket.data.roomId) return;
 
-    let roomId;
+        let roomId;
 
-    do {
-      roomId = crypto.randomInt(100000, 1000000).toString();
-    } while (rooms.has(roomId));
+        do {
+            roomId = crypto.randomInt(100000, 1000000).toString();
+        } while (rooms.has(roomId));
 
-    rooms.set(roomId, {
-      hostId: socket.id
+        rooms.set(roomId, {
+            hostId: socket.id,
+            hostName: cleanName(name),
+            viewers: new Map()
+        });
+
+        socket.join(roomId);
+        socket.data.roomId = roomId;
+        socket.data.role = "host";
+        socket.data.name = cleanName(name);
+
+        socket.emit("room-created", roomId);
+        updateViewerList(roomId);
     });
 
-    socket.join(roomId);
-    socket.data.roomId = roomId;
-    socket.data.role = "host";
+    socket.on("join-room", ({ roomId, name } = {}) => {
+        if (socket.data.roomId) return;
 
-    socket.emit("room-created", roomId);
-  });
+        roomId = String(roomId || "");
+        const room = rooms.get(roomId);
 
-  socket.on("join-room", (roomId) => {
-    if (socket.data.roomId) return;
+        if (!room || room.hostId === socket.id) {
+            socket.emit("room-error", "Sala não encontrada.");
+            return;
+        }
 
-    const room = rooms.get(String(roomId));
+        const userName = cleanName(name);
 
-    if (!room || room.hostId === socket.id) {
-      socket.emit("room-error", "Sala não encontrada.");
-      return;
-    }
+        room.viewers.set(socket.id, userName);
 
-    socket.join(String(roomId));
-    socket.data.roomId = String(roomId);
-    socket.data.role = "viewer";
+        socket.join(roomId);
+        socket.data.roomId = roomId;
+        socket.data.role = "viewer";
+        socket.data.name = userName;
 
-    socket.emit("room-joined", String(roomId));
+        socket.emit("room-joined", roomId);
 
-    io.to(room.hostId).emit("viewer-joined", {
-      viewerId: socket.id
+        io.to(room.hostId).emit("viewer-joined", {
+            viewerId: socket.id
+        });
+
+        updateViewerList(roomId);
     });
-  });
 
-  socket.on("signal", ({ target, payload }) => {
-    const roomId = socket.data.roomId;
+    socket.on("signal", ({ target, payload } = {}) => {
+        const roomId = socket.data.roomId;
+        if (!roomId || !target || !payload) return;
 
-    if (!roomId || !target || !payload) return;
+        const room = rooms.get(roomId);
+        if (!room) return;
 
-    const room = rooms.get(roomId);
+        const isHost = socket.id === room.hostId;
+        const isViewer = room.viewers.has(socket.id);
 
-    if (!room) return;
+        if (
+            (isHost && room.viewers.has(target)) ||
+            (isViewer && target === room.hostId)
+        ) {
+            io.to(target).emit("signal", {
+                from: socket.id,
+                payload
+            });
+        }
+    });
 
-    const isHost = socket.id === room.hostId;
-    const isViewer = socket.data.role === "viewer";
+    socket.on("disconnect", () => {
+        const roomId = socket.data.roomId;
+        if (!roomId) return;
 
-    if (
-      (isHost && io.sockets.sockets.get(target)?.data.roomId === roomId) ||
-      (isViewer && target === room.hostId)
-    ) {
-      io.to(target).emit("signal", {
-        from: socket.id,
-        payload
-      });
-    }
-  });
+        const room = rooms.get(roomId);
+        if (!room) return;
 
-  socket.on("disconnect", () => {
-    const roomId = socket.data.roomId;
-    if (!roomId) return;
+        if (room.hostId === socket.id) {
+            rooms.delete(roomId);
+            io.to(roomId).emit("host-disconnected");
+        } else {
+            room.viewers.delete(socket.id);
 
-    const room = rooms.get(roomId);
-    if (!room) return;
+            io.to(room.hostId).emit("viewer-left", {
+                viewerId: socket.id
+            });
 
-    if (room.hostId === socket.id) {
-      rooms.delete(roomId);
-      io.to(roomId).emit("host-disconnected");
-    } else {
-      io.to(room.hostId).emit("viewer-left", {
-        viewerId: socket.id
-      });
-    }
+            updateViewerList(roomId);
+        }
 
-    console.log("Desconectado:", socket.id);
-  });
+        console.log("Desconectado:", socket.id);
+    });
 });
 
 server.listen(3000, () => {
-  console.log("ScreenShare: http://localhost:3000");
+    console.log("ScreenShare: http://localhost:3000");
 });

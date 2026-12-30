@@ -18,6 +18,11 @@ const roomTitle = document.getElementById("roomTitle");
 const viewerCount = document.getElementById("viewerCount");
 const message = document.getElementById("message");
 
+const spectatorsList = document.getElementById("spectatorsList");
+const spectatorBadge = document.getElementById("spectatorBadge");
+
+const userNameInput = document.getElementById("userName");
+
 let role = null;
 let currentRoom = null;
 let screenStream = null;
@@ -26,318 +31,393 @@ const peers = new Map();
 const viewers = new Set();
 
 const rtcConfig = {
-  iceServers: [
-    { urls: "stun:stun.l.google.com:19302" }
-  ]
+    iceServers: [
+        { urls: "stun:stun.l.google.com:19302" }
+    ]
 };
 
 function showRoom(id, userRole) {
-  currentRoom = id;
-  role = userRole;
+    currentRoom = id;
+    role = userRole;
 
-  home.classList.add("hidden");
-  room.classList.remove("hidden");
+    home.classList.add("hidden");
+    room.classList.remove("hidden");
 
-  roomCode.textContent = id;
-  roomTitle.textContent = "Sala " + id;
+    roomCode.textContent = id;
+    roomTitle.textContent = "Sala " + id;
 
-  shareBtn.classList.toggle("hidden", role !== "host");
-  stopBtn.classList.add("hidden");
+    shareBtn.classList.toggle("hidden", role !== "host");
+    stopBtn.classList.add("hidden");
 
-  updateViewerCount();
+    updateViewerCount();
 }
 
-function updateViewerCount() {
-  const count = viewers.size;
+function getUserName() {
+    const name = userNameInput.value.trim();
 
-  viewerCount.textContent =
-    count + (count === 1 ? " espectador" : " espectadores");
+    if (!name) {
+        alert("Digite seu nome antes de continuar.");
+        userNameInput.focus();
+        return null;
+    }
+
+    return name.slice(0, 24);
+}
+
+
+function renderSpectators(spectators) {
+    spectatorsList.replaceChildren();
+
+    spectatorBadge.textContent = spectators.length;
+    viewers.clear();
+
+    spectators.forEach((spectator) => {
+        viewers.add(spectator.id);
+
+        const item = document.createElement("div");
+        item.className = "spectator-item";
+
+        const avatar = document.createElement("div");
+        avatar.className = "spectator-avatar";
+        avatar.textContent = spectator.name.charAt(0);
+
+        const info = document.createElement("div");
+        info.className = "spectator-info";
+
+        const name = document.createElement("div");
+        name.className = "spectator-name";
+        name.textContent = spectator.name;
+
+        const status = document.createElement("div");
+        status.className = "spectator-status";
+        status.textContent = "Conectado à sala";
+
+        const indicator = document.createElement("div");
+        indicator.className = "spectator-indicator";
+
+        info.append(name, status);
+        item.append(avatar, info, indicator);
+
+        spectatorsList.appendChild(item);
+    });
+
+    if (spectators.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-spectators";
+        empty.textContent = "👥 Nenhum espectador conectado";
+
+        spectatorsList.appendChild(empty);
+    }
+
+    updateViewerCount();
+}
+
+// Receber a lista atualizada do servidor
+socket.on("viewer-list", (spectators) => {
+    if (role === "host") {
+        renderSpectators(spectators);
+    }
+});
+
+
+function updateViewerCount() {
+    const count = viewers.size;
+
+    viewerCount.textContent =
+        count + (count === 1 ? " espectador" : " espectadores");
 }
 
 function showMessage(text) {
-  message.textContent = text;
+    message.textContent = text;
 }
 
 // Criar sala
 createBtn.addEventListener("click", () => {
-  socket.emit("create-room");
+    const name = getUserName();
+    if (!name) return;
+
+    socket.emit("create-room", name);
 });
 
 // Entrar na sala
 joinBtn.addEventListener("click", () => {
-  const id = roomInput.value.trim();
+    const id = roomInput.value.trim();
+    const name = getUserName();
 
-  if (!/^\d{6}$/.test(id)) {
-    alert("Digite um código válido de 6 números.");
-    return;
-  }
+    if (!name) return;
 
-  socket.emit("join-room", id);
+    if (!/^\d{6}$/.test(id)) {
+        alert("Digite um código válido de 6 números.");
+        return;
+    }
+
+    socket.emit("join-room", {
+        roomId: id,
+        name: name
+    });
 });
 
 // Respostas do servidor
 socket.on("room-created", (id) => {
-  showRoom(id, "host");
-  showMessage("Sala criada! Agora inicie sua transmissão.");
+    showRoom(id, "host");
+    showMessage("Sala criada! Agora inicie sua transmissão.");
 });
 
 socket.on("room-joined", (id) => {
-  showRoom(id, "viewer");
-  showMessage("Conectado! Aguardando o anfitrião iniciar.");
+    showRoom(id, "viewer");
+    showMessage("Conectado! Aguardando o anfitrião iniciar.");
 });
 
 socket.on("room-error", (text) => {
-  alert(text);
+    alert(text);
 });
 
 // Copiar convite
 copyBtn.addEventListener("click", async () => {
-  const invite = `${location.origin}/?room=${currentRoom}`;
+    const invite = `${location.origin}/?room=${currentRoom}`;
 
-  try {
-    await navigator.clipboard.writeText(invite);
-    copyBtn.textContent = "Copiado!";
-    setTimeout(() => copyBtn.textContent = "Copiar", 2000);
-  } catch {
-    showMessage("Não foi possível copiar o convite.");
-  }
+    try {
+        await navigator.clipboard.writeText(invite);
+        copyBtn.textContent = "Copiado!";
+        setTimeout(() => copyBtn.textContent = "Copiar", 2000);
+    } catch {
+        showMessage("Não foi possível copiar o convite.");
+    }
 });
 
 // Aguardar ICE para enviar a descrição completa
 function waitForIce(pc) {
-  if (pc.iceGatheringState === "complete") {
-    return Promise.resolve();
-  }
-
-  return new Promise((resolve) => {
-    function checkState() {
-      if (pc.iceGatheringState === "complete") {
-        pc.removeEventListener(
-          "icegatheringstatechange",
-          checkState
-        );
-        resolve();
-      }
+    if (pc.iceGatheringState === "complete") {
+        return Promise.resolve();
     }
 
-    pc.addEventListener("icegatheringstatechange", checkState);
-  });
+    return new Promise((resolve) => {
+        function checkState() {
+            if (pc.iceGatheringState === "complete") {
+                pc.removeEventListener(
+                    "icegatheringstatechange",
+                    checkState
+                );
+                resolve();
+            }
+        }
+
+        pc.addEventListener("icegatheringstatechange", checkState);
+    });
 }
 
 // Criar conexão com um espectador
 async function createPeer(viewerId) {
-  if (!screenStream || peers.has(viewerId)) return;
+    if (!screenStream || peers.has(viewerId)) return;
 
-  const pc = new RTCPeerConnection(rtcConfig);
-  peers.set(viewerId, pc);
+    const pc = new RTCPeerConnection(rtcConfig);
+    peers.set(viewerId, pc);
 
-  screenStream.getTracks().forEach((track) => {
-    pc.addTrack(track, screenStream);
-  });
-
-  try {
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    await waitForIce(pc);
-
-    socket.emit("signal", {
-      target: viewerId,
-      payload: {
-        type: "offer",
-        description: pc.localDescription
-      }
+    screenStream.getTracks().forEach((track) => {
+        pc.addTrack(track, screenStream);
     });
-  } catch (error) {
-    console.error("Erro ao criar oferta:", error);
-    closePeer(viewerId);
-  }
+
+    try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await waitForIce(pc);
+
+        socket.emit("signal", {
+            target: viewerId,
+            payload: {
+                type: "offer",
+                description: pc.localDescription
+            }
+        });
+    } catch (error) {
+        console.error("Erro ao criar oferta:", error);
+        closePeer(viewerId);
+    }
 }
 
 function closePeer(id) {
-  const pc = peers.get(id);
+    const pc = peers.get(id);
 
-  if (pc) {
-    pc.close();
-    peers.delete(id);
-  }
+    if (pc) {
+        pc.close();
+        peers.delete(id);
+    }
 
-  viewers.delete(id);
-  updateViewerCount();
+    viewers.delete(id);
+    updateViewerCount();
 }
 
 // Iniciar compartilhamento
 shareBtn.addEventListener("click", async () => {
-  try {
-    screenStream = await navigator.mediaDevices.getDisplayMedia({
-      video: true,
-      audio: true
-    });
+    try {
+        screenStream = await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: true
+        });
 
-    video.srcObject = screenStream;
-    placeholder.classList.add("hidden");
+        video.srcObject = screenStream;
+        placeholder.classList.add("hidden");
 
-    shareBtn.classList.add("hidden");
-    stopBtn.classList.remove("hidden");
+        shareBtn.classList.add("hidden");
+        stopBtn.classList.remove("hidden");
 
-    showMessage("Sua tela está sendo compartilhada.");
+        showMessage("Sua tela está sendo compartilhada.");
 
-    screenStream.getVideoTracks()[0].addEventListener(
-      "ended",
-      stopSharing
-    );
+        screenStream.getVideoTracks()[0].addEventListener(
+            "ended",
+            stopSharing
+        );
 
-    for (const id of viewers) {
-      await createPeer(id);
+        for (const id of viewers) {
+            await createPeer(id);
+        }
+
+    } catch (error) {
+        console.error(error);
+
+        showMessage(
+            "Compartilhamento cancelado ou indisponível."
+        );
     }
-
-  } catch (error) {
-    console.error(error);
-
-    showMessage(
-      "Compartilhamento cancelado ou indisponível."
-    );
-  }
 });
 
 // Encerrar transmissão
 function stopSharing() {
-  if (!screenStream) return;
+    if (!screenStream) return;
 
-  for (const [id, pc] of peers) {
-    socket.emit("signal", {
-      target: id,
-      payload: { type: "ended" }
+    for (const [id, pc] of peers) {
+        socket.emit("signal", {
+            target: id,
+            payload: { type: "ended" }
+        });
+
+        pc.close();
+    }
+
+    peers.clear();
+
+    screenStream.getTracks().forEach((track) => {
+        track.stop();
     });
 
-    pc.close();
-  }
+    screenStream = null;
+    video.srcObject = null;
 
-  peers.clear();
+    placeholder.classList.remove("hidden");
 
-  screenStream.getTracks().forEach((track) => {
-    track.stop();
-  });
+    stopBtn.classList.add("hidden");
+    shareBtn.classList.remove("hidden");
 
-  screenStream = null;
-  video.srcObject = null;
-
-  placeholder.classList.remove("hidden");
-
-  stopBtn.classList.add("hidden");
-  shareBtn.classList.remove("hidden");
-
-  showMessage("Transmissão encerrada.");
+    showMessage("Transmissão encerrada.");
 }
 
 stopBtn.addEventListener("click", stopSharing);
 
-// Novo espectador
+//Novo Espectador
 socket.on("viewer-joined", async ({ viewerId }) => {
-  viewers.add(viewerId);
-  updateViewerCount();
-
-  if (screenStream) {
-    await createPeer(viewerId);
-  }
+    if (screenStream) {
+        await createPeer(viewerId);
+    }
 });
 
-// Espectador saiu
+//Espectador saiu
 socket.on("viewer-left", ({ viewerId }) => {
-  closePeer(viewerId);
+    closePeer(viewerId);
 });
+
 
 // Receber sinalização WebRTC
 socket.on("signal", async ({ from, payload }) => {
-  try {
-    // O anfitrião recebe a resposta do espectador
-    if (role === "host") {
-      if (payload.type === "answer") {
-        const pc = peers.get(from);
+    try {
+        // O anfitrião recebe a resposta do espectador
+        if (role === "host") {
+            if (payload.type === "answer") {
+                const pc = peers.get(from);
 
-        if (pc) {
-          await pc.setRemoteDescription(
-            new RTCSessionDescription(payload.description)
-          );
+                if (pc) {
+                    await pc.setRemoteDescription(
+                        new RTCSessionDescription(payload.description)
+                    );
+                }
+            }
+
+            return;
         }
-      }
 
-      return;
+        // O espectador recebe a oferta
+        if (payload.type === "ended") {
+            video.srcObject = null;
+            placeholder.classList.remove("hidden");
+            showMessage("A transmissão foi encerrada.");
+            return;
+        }
+
+        if (payload.type !== "offer") return;
+
+        // Fechar conexão anterior, se houver
+        const old = peers.get(from);
+        if (old) old.close();
+
+        const pc = new RTCPeerConnection(rtcConfig);
+        peers.set(from, pc);
+
+        pc.ontrack = (event) => {
+            video.srcObject = event.streams[0];
+            placeholder.classList.add("hidden");
+            showMessage("Assistindo à transmissão.");
+        };
+
+        pc.onconnectionstatechange = () => {
+            if (
+                pc.connectionState === "failed" ||
+                pc.connectionState === "disconnected"
+            ) {
+                showMessage("Conexão interrompida.");
+            }
+        };
+
+        await pc.setRemoteDescription(
+            new RTCSessionDescription(payload.description)
+        );
+
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await waitForIce(pc);
+
+        socket.emit("signal", {
+            target: from,
+            payload: {
+                type: "answer",
+                description: pc.localDescription
+            }
+        });
+
+    } catch (error) {
+        console.error("Erro na conexão:", error);
+        showMessage("Erro ao estabelecer a conexão.");
     }
-
-    // O espectador recebe a oferta
-    if (payload.type === "ended") {
-      video.srcObject = null;
-      placeholder.classList.remove("hidden");
-      showMessage("A transmissão foi encerrada.");
-      return;
-    }
-
-    if (payload.type !== "offer") return;
-
-    // Fechar conexão anterior, se houver
-    const old = peers.get(from);
-    if (old) old.close();
-
-    const pc = new RTCPeerConnection(rtcConfig);
-    peers.set(from, pc);
-
-    pc.ontrack = (event) => {
-      video.srcObject = event.streams[0];
-      placeholder.classList.add("hidden");
-      showMessage("Assistindo à transmissão.");
-    };
-
-    pc.onconnectionstatechange = () => {
-      if (
-        pc.connectionState === "failed" ||
-        pc.connectionState === "disconnected"
-      ) {
-        showMessage("Conexão interrompida.");
-      }
-    };
-
-    await pc.setRemoteDescription(
-      new RTCSessionDescription(payload.description)
-    );
-
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    await waitForIce(pc);
-
-    socket.emit("signal", {
-      target: from,
-      payload: {
-        type: "answer",
-        description: pc.localDescription
-      }
-    });
-
-  } catch (error) {
-    console.error("Erro na conexão:", error);
-    showMessage("Erro ao estabelecer a conexão.");
-  }
 });
 
 // Anfitrião desconectou
 socket.on("host-disconnected", () => {
-  showMessage("O anfitrião encerrou a sala.");
-  video.srcObject = null;
-  placeholder.classList.remove("hidden");
+    showMessage("O anfitrião encerrou a sala.");
+    video.srcObject = null;
+    placeholder.classList.remove("hidden");
 
-  peers.forEach((pc) => pc.close());
-  peers.clear();
+    peers.forEach((pc) => pc.close());
+    peers.clear();
 });
 
 // Sair da sala
 leaveBtn.addEventListener("click", () => {
-  if (screenStream) stopSharing();
+    if (screenStream) stopSharing();
 
-  peers.forEach((pc) => pc.close());
-  peers.clear();
-  viewers.clear();
+    peers.forEach((pc) => pc.close());
+    peers.clear();
+    viewers.clear();
 
-  socket.disconnect();
-  location.reload();
+    socket.disconnect();
+    location.reload();
 });
 
 // Entrar por link de convite
@@ -346,7 +426,13 @@ const invitedRoom = params.get("room");
 
 if (invitedRoom && /^\d{6}$/.test(invitedRoom)) {
   roomInput.value = invitedRoom;
+
   socket.on("connect", () => {
-    socket.emit("join-room", invitedRoom);
+    if (userNameInput.value.trim()) {
+      socket.emit("join-room", {
+        roomId: invitedRoom,
+        name: getUserName()
+      });
+    }
   });
 }
