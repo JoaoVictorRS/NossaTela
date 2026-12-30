@@ -34,6 +34,16 @@
                 <label for="userName">Seu nome</label>
                 <input id="userName" type="text" maxlength="24" placeholder="Digite como deseja aparecer"
                     autocomplete="nickname">
+
+                <div class="name-section">
+                    <label for="roomNameInput">Nome da sala</label>
+                    <input id="roomNameInput" type="text" maxlength="40"
+                        placeholder="Ex.: Minha sala de compartilhamento">
+                    <p class="field-hint">
+                        Deixe em branco para usar um nome automático.
+                    </p>
+                </div>
+
             </div>
 
 
@@ -64,6 +74,15 @@
                 <div>
                     <span class="eyebrow">SALA DE TRANSMISSÃO</span>
                     <h2 id="roomTitle">Sala</h2>
+
+                    <div class="host-information">
+                        <span class="host-avatar" id="hostAvatar">A</span>
+                        <span>
+                            Transmitido por
+                            <strong id="hostNameDisplay">Anfitrião</strong>
+                        </span>
+                    </div>
+
                 </div>
 
                 <div class="room-code">

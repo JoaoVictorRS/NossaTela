@@ -12,16 +12,31 @@ app.use(express.static("public"));
 
 const rooms = new Map();
 
-function cleanName(name) {
-    if (typeof name !== "string") return "Visitante";
+
+function cleanName(name, fallback = "Visitante") {
+    if (typeof name !== "string") return fallback;
 
     const cleaned = name
         .replace(/[\u0000-\u001F\u007F]/g, "")
         .trim()
         .slice(0, 24);
 
-    return cleaned || "Visitante";
+    return cleaned || fallback;
 }
+
+function cleanRoomName(name) {
+    if (typeof name !== "string") {
+        return "Sala de compartilhamento";
+    }
+
+    const cleaned = name
+        .replace(/[\u0000-\u001F\u007F]/g, "")
+        .trim()
+        .slice(0, 40);
+
+    return cleaned || "Sala de compartilhamento";
+}
+
 
 function updateViewerList(roomId) {
     const room = rooms.get(roomId);
@@ -37,7 +52,8 @@ function updateViewerList(roomId) {
 io.on("connection", (socket) => {
     console.log("Conectado:", socket.id);
 
-    socket.on("create-room", (name) => {
+
+    socket.on("create-room", ({ name, roomName } = {}) => {
         if (socket.data.roomId) return;
 
         let roomId;
@@ -46,20 +62,30 @@ io.on("connection", (socket) => {
             roomId = crypto.randomInt(100000, 1000000).toString();
         } while (rooms.has(roomId));
 
+        const hostName = cleanName(name);
+        const customRoomName = cleanRoomName(roomName);
+
         rooms.set(roomId, {
             hostId: socket.id,
-            hostName: cleanName(name),
+            hostName,
+            roomName: customRoomName,
             viewers: new Map()
         });
 
         socket.join(roomId);
         socket.data.roomId = roomId;
         socket.data.role = "host";
-        socket.data.name = cleanName(name);
+        socket.data.name = hostName;
 
-        socket.emit("room-created", roomId);
+        socket.emit("room-created", {
+            roomId,
+            roomName: customRoomName,
+            hostName
+        });
+
         updateViewerList(roomId);
     });
+
 
     socket.on("join-room", ({ roomId, name } = {}) => {
         if (socket.data.roomId) return;
@@ -81,7 +107,11 @@ io.on("connection", (socket) => {
         socket.data.role = "viewer";
         socket.data.name = userName;
 
-        socket.emit("room-joined", roomId);
+        socket.emit("room-joined", {
+            roomId,
+            roomName: room.roomName,
+            hostName: room.hostName
+        });
 
         io.to(room.hostId).emit("viewer-joined", {
             viewerId: socket.id

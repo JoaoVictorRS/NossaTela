@@ -403,6 +403,7 @@ footer {
     font-size: 13px;
     font-weight: bold;
     margin-bottom: 9px;
+    margin-top: 12px;
 }
 
 .name-section input {
@@ -416,4 +417,39 @@ footer {
 .name-section input:focus {
     border-color: #3978f6;
     box-shadow: 0 0 0 3px rgba(57, 120, 246, 0.12);
+}
+
+
+/* Personalização da sala */
+
+.field-hint {
+    color: #71819a;
+    font-size: 11px;
+    margin-top: 7px;
+}
+
+.host-information {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+    color: #98a6bc;
+    font-size: 12px;
+}
+
+.host-information strong {
+    color: #f1f5f9;
+    margin-left: 3px;
+}
+
+.host-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #294b82;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
 }

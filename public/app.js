@@ -23,6 +23,10 @@ const spectatorBadge = document.getElementById("spectatorBadge");
 
 const userNameInput = document.getElementById("userName");
 
+const roomNameInput = document.getElementById("roomNameInput");
+const hostNameDisplay = document.getElementById("hostNameDisplay");
+const hostAvatar = document.getElementById("hostAvatar");
+
 let role = null;
 let currentRoom = null;
 let screenStream = null;
@@ -36,7 +40,8 @@ const rtcConfig = {
     ]
 };
 
-function showRoom(id, userRole) {
+
+function showRoom(id, userRole, customRoomName, hostName) {
     currentRoom = id;
     role = userRole;
 
@@ -44,13 +49,17 @@ function showRoom(id, userRole) {
     room.classList.remove("hidden");
 
     roomCode.textContent = id;
-    roomTitle.textContent = "Sala " + id;
+    roomTitle.textContent = customRoomName;
+
+    hostNameDisplay.textContent = hostName;
+    hostAvatar.textContent = hostName.charAt(0).toUpperCase();
 
     shareBtn.classList.toggle("hidden", role !== "host");
     stopBtn.classList.add("hidden");
 
     updateViewerCount();
 }
+
 
 function getUserName() {
     const name = userNameInput.value.trim();
@@ -132,12 +141,19 @@ function showMessage(text) {
 }
 
 // Criar sala
+
 createBtn.addEventListener("click", () => {
     const name = getUserName();
     if (!name) return;
 
-    socket.emit("create-room", name);
+    const customRoomName = roomNameInput.value.trim();
+
+    socket.emit("create-room", {
+        name,
+        roomName: customRoomName
+    });
 });
+
 
 // Entrar na sala
 joinBtn.addEventListener("click", () => {
@@ -158,15 +174,16 @@ joinBtn.addEventListener("click", () => {
 });
 
 // Respostas do servidor
-socket.on("room-created", (id) => {
-    showRoom(id, "host");
+socket.on("room-created", ({ roomId, roomName, hostName }) => {
+    showRoom(roomId, "host", roomName, hostName);
     showMessage("Sala criada! Agora inicie sua transmissão.");
 });
 
-socket.on("room-joined", (id) => {
-    showRoom(id, "viewer");
+socket.on("room-joined", ({ roomId, roomName, hostName }) => {
+    showRoom(roomId, "viewer", roomName, hostName);
     showMessage("Conectado! Aguardando o anfitrião iniciar.");
 });
+
 
 socket.on("room-error", (text) => {
     alert(text);
@@ -425,14 +442,14 @@ const params = new URLSearchParams(location.search);
 const invitedRoom = params.get("room");
 
 if (invitedRoom && /^\d{6}$/.test(invitedRoom)) {
-  roomInput.value = invitedRoom;
+    roomInput.value = invitedRoom;
 
-  socket.on("connect", () => {
-    if (userNameInput.value.trim()) {
-      socket.emit("join-room", {
-        roomId: invitedRoom,
-        name: getUserName()
-      });
-    }
-  });
+    socket.on("connect", () => {
+        if (userNameInput.value.trim()) {
+            socket.emit("join-room", {
+                roomId: invitedRoom,
+                name: getUserName()
+            });
+        }
+    });
 }
