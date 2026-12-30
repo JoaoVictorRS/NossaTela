@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScreenShare</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="logo">
+      <span class="logo-icon">S</span>
+      ScreenShare
+    </div>
+    <span class="status">
+      <span class="status-dot"></span>
+      Conexão disponível
+    </span>
+  </header>
+
+  <main class="container">
+    <section class="welcome">
+      <h1>Compartilhe sua tela.</h1>
+      <p>Compartilhamento simples, direto e em tempo real.</p>
+    </section>
+
+    <section class="dashboard" id="home">
+
+      <div class="panel">
+        <div class="panel-icon">▣</div>
+        <h2>Compartilhar tela</h2>
+        <p>Crie uma sala e convide outras pessoas para assistir à sua tela.</p>
+        <button id="createBtn" class="primary">
+          Criar sala
+        </button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-icon">↗</div>
+        <h2>Entrar em uma sala</h2>
+        <p>Digite o código recebido para assistir a uma transmissão.</p>
+        <input
+          id="roomInput"
+          type="text"
+          maxlength="6"
+          inputmode="numeric"
+          placeholder="Código da sala"
+        >
+        <button id="joinBtn" class="secondary">
+          Entrar na sala
+        </button>
+      </div>
+
+    </section>
+
+    <section class="room hidden" id="room">
+
+      <div class="room-header">
+        <div>
+          <span class="eyebrow">SALA DE TRANSMISSÃO</span>
+          <h2 id="roomTitle">Sala</h2>
+        </div>
+
+        <div class="room-code">
+          Código: <strong id="roomCode"></strong>
+          <button id="copyBtn" title="Copiar código">Copiar</button>
+        </div>
+      </div>
+
+      <div class="video-container">
+        <video id="video" autoplay playsinline></video>
+        <div class="video-placeholder" id="placeholder">
+          <div class="placeholder-icon">▣</div>
+          <h3>Aguardando transmissão</h3>
+          <p>A tela compartilhada aparecerá aqui.</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <span class="viewer-count">
+          <span class="status-dot"></span>
+          <span id="viewerCount">0 espectadores</span>
+        </span>
+
+        <button id="shareBtn" class="primary hidden">
+          Iniciar transmissão
+        </button>
+
+        <button id="stopBtn" class="danger hidden">
+          Encerrar transmissão
+        </button>
+
+        <button id="leaveBtn" class="secondary">
+          Sair da sala
+        </button>
+      </div>
+
+      <p id="message" class="message"></p>
+    </section>
+
+  </main>
+
+  <footer>
+    ScreenShare · Compartilhamento de tela em tempo real
+  </footer>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
