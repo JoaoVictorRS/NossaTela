@@ -10,7 +10,7 @@
 
 <body>
 
-    <header class="topbar">
+    <header class="topbar" id="topbar">
         <div class="logo">
             <span class="logo-icon">S</span>
             ScreenShare
@@ -22,7 +22,7 @@
     </header>
 
     <main class="container">
-        <section class="welcome">
+        <section class="welcome" id="welcome">
             <h1>Compartilhe sua tela.</h1>
             <p>Compartilhamento simples, direto e em tempo real.</p>
         </section>
@@ -120,24 +120,35 @@
             </div>
 
 
-            <div class="spectators-panel">
+            <div class="spectators-panel" id="spectatorsPanel">
+
                 <div class="spectators-header">
-                    <div>
-                        <h3>Espectadores conectados</h3>
-                        <p>Pessoas assistindo à sua transmissão</p>
-                    </div>
+
+                    <button type="button" class="spectators-toggle" id="spectatorsToggle" aria-expanded="true"
+                        aria-controls="spectatorsContent">
+                        <div>
+                            <h3>Espectadores conectados</h3>
+                            <p>Pessoas conectadas à sala</p>
+                        </div>
+
+                        <span class="toggle-icon" id="spectatorsToggleIcon">⌃</span>
+                    </button>
 
                     <span class="spectators-badge" id="spectatorBadge">
                         0
                     </span>
+
                 </div>
 
-                <div class="spectators-list" id="spectatorsList">
-                    <div class="empty-spectators">
-                        <span>👥</span>
-                        <p>Nenhum espectador conectado</p>
+                <div class="spectators-content" id="spectatorsContent">
+                    <div class="spectators-list" id="spectatorsList">
+                        <div class="empty-spectators">
+                            <span>👥</span>
+                            <p>Nenhum espectador conectado</p>
+                        </div>
                     </div>
                 </div>
+
             </div>
 
 

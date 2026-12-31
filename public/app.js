@@ -1,5 +1,7 @@
 const socket = io();
 
+const topbar = document.getElementById("topbar");
+const welcome = document.getElementById("welcome");
 const home = document.getElementById("home");
 const room = document.getElementById("room");
 const video = document.getElementById("video");
@@ -46,6 +48,9 @@ function showRoom(id, userRole, customRoomName, hostName) {
     role = userRole;
 
     home.classList.add("hidden");
+    topbar.classList.add("hidden");
+    welcome.classList.add("hidden");
+    
     room.classList.remove("hidden");
 
     roomCode.textContent = id;
@@ -74,32 +79,38 @@ function getUserName() {
 }
 
 
-function renderSpectators(spectators) {
+function renderSpectators(participants) {
     spectatorsList.replaceChildren();
 
-    spectatorBadge.textContent = spectators.length;
+    spectatorBadge.textContent = participants.length;
+
     viewers.clear();
 
-    spectators.forEach((spectator) => {
-        viewers.add(spectator.id);
+    participants.forEach((participant) => {
+        if (participant.role === "viewer") {
+            viewers.add(participant.id);
+        }
 
         const item = document.createElement("div");
         item.className = "spectator-item";
 
         const avatar = document.createElement("div");
         avatar.className = "spectator-avatar";
-        avatar.textContent = spectator.name.charAt(0);
+        avatar.textContent = participant.name.charAt(0).toUpperCase();
 
         const info = document.createElement("div");
         info.className = "spectator-info";
 
         const name = document.createElement("div");
         name.className = "spectator-name";
-        name.textContent = spectator.name;
+        name.textContent = participant.name;
 
         const status = document.createElement("div");
         status.className = "spectator-status";
-        status.textContent = "Conectado à sala";
+
+        status.textContent = participant.role === "host"
+            ? "Anfitrião da sala"
+            : "Espectador conectado";
 
         const indicator = document.createElement("div");
         indicator.className = "spectator-indicator";
@@ -110,30 +121,19 @@ function renderSpectators(spectators) {
         spectatorsList.appendChild(item);
     });
 
-    if (spectators.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "empty-spectators";
-        empty.textContent = "👥 Nenhum espectador conectado";
-
-        spectatorsList.appendChild(empty);
-    }
-
-    updateViewerCount();
+    updateViewerCount(participants.length);
 }
 
 // Receber a lista atualizada do servidor
-socket.on("viewer-list", (spectators) => {
-    if (role === "host") {
-        renderSpectators(spectators);
-    }
+socket.on("viewer-list", (participants) => {
+    renderSpectators(participants);
 });
 
-
-function updateViewerCount() {
-    const count = viewers.size;
-
+function updateViewerCount(count = viewers.size) {
     viewerCount.textContent =
-        count + (count === 1 ? " espectador" : " espectadores");
+        count + (count === 1
+            ? " pessoa conectada"
+            : " pessoas conectadas");
 }
 
 function showMessage(text) {
@@ -453,3 +453,20 @@ if (invitedRoom && /^\d{6}$/.test(invitedRoom)) {
         }
     });
 }
+
+// Minimizar e expandir lista de espectadores
+
+const spectatorsPanel = document.getElementById("spectatorsPanel");
+const spectatorsToggle = document.getElementById("spectatorsToggle");
+const spectatorsToggleIcon = document.getElementById("spectatorsToggleIcon");
+
+spectatorsToggle.addEventListener("click", () => {
+    const collapsed = spectatorsPanel.classList.toggle("is-collapsed");
+
+    spectatorsToggle.setAttribute(
+        "aria-expanded",
+        String(!collapsed)
+    );
+
+    spectatorsToggleIcon.textContent = collapsed ? "⌄" : "⌃";
+});

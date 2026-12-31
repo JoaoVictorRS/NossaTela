@@ -453,3 +453,70 @@ footer {
     font-size: 14px;
     font-weight: bold;
 }
+
+/* Painel de espectadores minimizável */
+
+.spectators-header {
+    margin-bottom: 18px;
+    gap: 12px;
+}
+
+.spectators-toggle {
+    width: auto;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    padding: 0;
+    background: transparent;
+    color: white;
+}
+
+.spectators-toggle h3 {
+    font-size: 16px;
+    margin-bottom: 6px;
+}
+
+.spectators-toggle p {
+    color: #98a6bc;
+    font-size: 12px;
+    font-weight: normal;
+}
+
+.toggle-icon {
+    font-size: 24px;
+    color: #8eb5ff;
+    transition: transform .25s ease;
+}
+
+.spectators-content {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition: grid-template-rows .25s ease, opacity .2s ease;
+}
+
+.spectators-content > .spectators-list {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.spectators-panel.is-collapsed .spectators-content {
+    grid-template-rows: 0fr;
+    opacity: 0;
+}
+
+.spectators-panel.is-collapsed .spectators-header {
+    margin-bottom: 0;
+}
+
+.spectators-panel.is-collapsed .toggle-icon {
+    transform: rotate(180deg);
+}
+
+.spectators-toggle:focus-visible {
+    outline: 2px solid #3978f6;
+    outline-offset: 5px;
+    border-radius: 5px;
+}

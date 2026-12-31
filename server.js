@@ -42,11 +42,21 @@ function updateViewerList(roomId) {
     const room = rooms.get(roomId);
     if (!room) return;
 
-    const viewers = [...room.viewers.entries()].map(
-        ([id, name]) => ({ id, name })
-    );
+    const participants = [
+        {
+            id: room.hostId,
+            name: room.hostName,
+            role: "host"
+        },
 
-    io.to(room.hostId).emit("viewer-list", viewers);
+        ...[...room.viewers.entries()].map(([id, name]) => ({
+            id,
+            name,
+            role: "viewer"
+        }))
+    ];
+
+    io.to(roomId).emit("viewer-list", participants);
 }
 
 io.on("connection", (socket) => {
